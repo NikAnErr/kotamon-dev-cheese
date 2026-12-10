@@ -23,7 +23,7 @@ public sealed class Plugin : BasePlugin
 {
     public const string PluginGuid = "local.kotamon.devcheat";
     public const string PluginName = "Kotamon Dev Cheat";
-    public const string PluginVersion = "0.3.11";
+    public const string PluginVersion = "0.3.12";
 
     internal static ManualLogSource ModLog { get; private set; }
     internal static ConfigFile ModConfig { get; private set; }
@@ -53,6 +53,16 @@ public sealed class Plugin : BasePlugin
         ModLog = Log;
         ModConfig = Config;
 
+        try
+        {
+            GameBuild.EnsureSupported(Paths.GameRootPath);
+        }
+        catch (Exception exception)
+        {
+            Log.LogError($"Plugin disabled before Unity initialization: {exception.Message}");
+            return;
+        }
+
         MenuKey = Config.Bind("Hotkeys", "Menu", KeyCode.Insert, "Open or close the cheat menu.");
         NoclipKey = Config.Bind("Hotkeys", "Noclip", KeyCode.F1, "Toggle noclip.");
         WorldSpeedKey = Config.Bind("Hotkeys", "WorldSpeed", KeyCode.F2, "Toggle selected world speed.");
@@ -73,7 +83,7 @@ public sealed class Plugin : BasePlugin
 
         ClampConfiguration();
         _behaviour = AddComponent<CheatBehaviour>();
-        Log.LogInfo($"Kotamon Dev Cheat {PluginVersion} loaded. {MenuKey.Value}=Menu, {NoclipKey.Value}=Noclip, " +
+        Log.LogInfo($"Kotamon Dev Cheat {PluginVersion} loaded (Steam build {GameBuild.SteamBuildId}). {MenuKey.Value}=Menu, {NoclipKey.Value}=Noclip, " +
             $"{WorldSpeedKey.Value}=WorldSpeed, {EspKey.Value}=ESP, {AutoCleanupKey.Value}=Auto Cleanup, " +
             $"{BagAlwaysFullKey.Value}=Full Bag, {MaxCollectionKey.Value}=Max Collection, " +
             $"{CollectAllTapesKey.Value}=All Tapes.");
@@ -81,6 +91,9 @@ public sealed class Plugin : BasePlugin
 
     public override bool Unload()
     {
+        if (ReferenceEquals(_behaviour, null))
+            return true;
+
         if (_behaviour != null)
             _behaviour.Shutdown();
 
@@ -105,11 +118,18 @@ public sealed class Plugin : BasePlugin
 
     private static void ClampConfiguration()
     {
-        NoclipSpeed.Value = Mathf.Clamp(NoclipSpeed.Value, 1f, 50f);
-        WorldSpeedValue.Value = Mathf.Clamp(WorldSpeedValue.Value, 0.1f, 5f);
-        EspDistance.Value = Mathf.Clamp(EspDistance.Value, 10f, 200f);
+        NoclipSpeed.Value = NormalizeValue(NoclipSpeed.Value, 10f, 1f, 50f);
+        WorldSpeedValue.Value = NormalizeValue(WorldSpeedValue.Value, 2f, 0.1f, 5f);
+        EspDistance.Value = NormalizeValue(EspDistance.Value, 75f, 10f, 200f);
         MoneyTarget.Value = Math.Max(0, Math.Min(999999999, MoneyTarget.Value));
         SaveConfig();
+    }
+
+    private static float NormalizeValue(float value, float fallback, float minimum, float maximum)
+    {
+        return float.IsNaN(value) || float.IsInfinity(value) || value <= 0f
+            ? fallback
+            : Math.Max(minimum, Math.Min(maximum, value));
     }
 }
 
@@ -223,8 +243,6 @@ public sealed class CheatBehaviour : MonoBehaviour
         if (Plugin.EspEnabled.Value && Time.realtimeSinceStartup >= _nextEspRefresh)
             RefreshEspTargets();
 
-        // Fragment HUD data is requested only while the menu is visible.  This
-        // keeps world loading independent from optional UI-only state reads.
         if (_menuOpen && Time.realtimeSinceStartup >= _nextFragmentRefresh)
             RefreshFragmentState();
 
@@ -738,10 +756,6 @@ public sealed class CheatBehaviour : MonoBehaviour
         if (kind != CardTargetKind.DirtyCard && kind != CardTargetKind.CardFragment)
             throw new InvalidOperationException($"Unsupported native pickup kind: {kind}.");
 
-        // Use the same entry point as a normal interact press.  It performs
-        // the game's own type dispatch, including the fragment pickup event
-        // that increments DirtyPartsCount.  Do not destroy a special pickup
-        // manually: a rejected native pickup must remain in the world.
         if (!_pickupController.Pick(pickup, true))
             throw new InvalidOperationException($"Native pickup was rejected for {kind}.");
     }
@@ -839,7 +853,6 @@ public sealed class CheatBehaviour : MonoBehaviour
             }
             catch
             {
-                // Pooled pickups can become invalid between refresh and OnGUI.
             }
         }
     }
@@ -1015,10 +1028,6 @@ public sealed class CheatBehaviour : MonoBehaviour
         var cardBoxIds = new HashSet<int>();
         var trashIds = new HashSet<int>();
 
-        // Fragments are the sole pickup category that does not expose a
-        // reliable public data marker in this game build.  The zone's part
-        // registry is populated by the native spawn path and is therefore the
-        // authoritative source for both ESP and automatic collection.
         var zones = Object.FindObjectsByType<JunkZoneController>(FindObjectsInactive.Exclude, FindObjectsSortMode.None);
         for (var zoneIndex = 0; zoneIndex < zones.Length; zoneIndex++)
         {
@@ -1115,15 +1124,10 @@ public sealed class CheatBehaviour : MonoBehaviour
             if (pickup == null || pickup.Data == null || pickup.Data.JunkType != EJunkType.Common)
                 return false;
 
-            // In this build, disposable loose garbage is explicitly backed by
-            // the ui_empty pickup data. A mere Common enum is not enough:
-            // unlabelled card fragments also use it and must remain available
-            // for normal/manual pickup until they can be identified reliably.
             return string.Equals(pickup.Data.Name, "ui_empty", StringComparison.OrdinalIgnoreCase);
         }
         catch
         {
-            // Unknown objects are never classified as deletion targets.
             return false;
         }
     }
@@ -1283,7 +1287,6 @@ public sealed class CheatBehaviour : MonoBehaviour
         }
         catch
         {
-            // Explicit object destruction below guarantees removal.
         }
 
         try
@@ -1293,7 +1296,6 @@ public sealed class CheatBehaviour : MonoBehaviour
         }
         catch
         {
-            // The game may already have released the pooled object.
         }
     }
 
@@ -1362,7 +1364,6 @@ public sealed class CheatBehaviour : MonoBehaviour
         }
         catch
         {
-            // Continue with data and name markers.
         }
 
         try
@@ -1382,7 +1383,6 @@ public sealed class CheatBehaviour : MonoBehaviour
         }
         catch
         {
-            // Continue with object names and the zone registry.
         }
 
         try
@@ -1394,7 +1394,6 @@ public sealed class CheatBehaviour : MonoBehaviour
         }
         catch
         {
-            // Classification from data and the zone registry is still valid.
         }
 
         if ((hasJunkType && junkType == EJunkType.CardBox) || isCardBox)
@@ -1640,7 +1639,7 @@ public sealed class CheatBehaviour : MonoBehaviour
             SetWorldSpeedEnabled(false);
 
         GUI.Label(new Rect(x + 20f, y + 554f, width - 40f, 72f),
-            "Auto Cleanup: cards -> fragments -> trash. If a fragment cannot be verified, trash is kept.\n" +
+            "Auto Cleanup: recognised cards -> fragments -> confirmed trash.\n" +
             "Max Collection unlocks every card at Foil quality. All Cassettes unlocks every tape.\n" +
             "ESP: cards magenta, fragments cyan, figurines green.");
     }

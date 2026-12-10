@@ -12,8 +12,8 @@ using System.Windows.Forms;
 [assembly: AssemblyProduct("Kotamon Dev Cheat")]
 [assembly: AssemblyCompany("Kotamon")]
 [assembly: AssemblyCopyright("Copyright © 2026")]
-[assembly: AssemblyVersion("0.3.11.0")]
-[assembly: AssemblyFileVersion("0.3.11.0")]
+[assembly: AssemblyVersion("0.3.12.0")]
+[assembly: AssemblyFileVersion("0.3.12.0")]
 
 namespace KotamonDevCheat.Launcher
 {
@@ -30,7 +30,7 @@ namespace KotamonDevCheat.Launcher
 
     internal sealed class LauncherForm : Form
     {
-        private const string Version = "0.3.11";
+        private const string Version = "0.3.12";
         private const string EmbeddedPluginName = "KotamonDevCheat.EmbeddedPlugin.dll";
         private const string EmbeddedBepInExName = "KotamonDevCheat.BepInExPayload.zip";
         private const string GameExecutableName = "Kotamon.exe";
@@ -138,6 +138,7 @@ namespace KotamonDevCheat.Launcher
             RunUiOperation(delegate
             {
                 var root = ValidateGameRoot(_gamePath.Text);
+                GameBuild.EnsureSupported(root);
                 if (Process.GetProcessesByName(Path.GetFileNameWithoutExtension(GameExecutableName)).Length > 0)
                     throw new InvalidOperationException("Сначала полностью закройте KOTAMON, затем повторите установку.");
 
@@ -213,6 +214,7 @@ namespace KotamonDevCheat.Launcher
             RunUiOperation(delegate
             {
                 var root = ValidateGameRoot(_gamePath.Text);
+                GameBuild.EnsureSupported(root);
                 Process.Start(new ProcessStartInfo
                 {
                     FileName = Path.Combine(root, GameExecutableName),

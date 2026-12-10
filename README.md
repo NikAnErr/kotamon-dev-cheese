@@ -1,6 +1,6 @@
 # Kotamon Dev Cheese
 
-![Version](https://img.shields.io/badge/version-0.3.11-18a6b8)
+![Version](https://img.shields.io/badge/version-0.3.12-18a6b8)
 ![Unity](https://img.shields.io/badge/Unity-6000.4.1f1-black)
 ![Platform](https://img.shields.io/badge/platform-Windows%20x64-0078d4)
 ![Runtime](https://img.shields.io/badge/runtime-BepInEx%206%20IL2CPP-8a5cf5)
@@ -15,7 +15,7 @@ An educational reverse-engineering and defensive security project for **KOTAMON*
 - **WorldSpeed** with an adjustable `Time.timeScale` multiplier.
 - **Card, fragment, and figurine ESP** with classified colors, boxes, labels, and thin tracer lines.
 - **Fragment HUD** showing `DirtyPartsCount`, the current target, and the native spawn timer.
-- **Auto Cleanup** that collects dirty cards, card boxes, and all spawned fragments before removing only the engine-tracked normal junk. Figurines and all other rare objects are preserved.
+- **Auto Cleanup** that collects recognised cards before deleting confirmed normal junk. Fragment detection remains incomplete; fragments can still be mistaken for trash.
 - **Money editor** through the game's `ParametersController`.
 - **Always Full Bag** toggle.
 - **Max Card Collection** command, which unlocks every card at `Foil` quality.
@@ -27,9 +27,11 @@ An educational reverse-engineering and defensive security project for **KOTAMON*
 
 The release launcher embeds the tested BepInEx 6 IL2CPP runtime, Unity 6000.4.1 base libraries, compatible generated interop assemblies, and the plugin DLL. A separate BepInEx installation is not required.
 
+Version 0.3.12 targets **Steam build 26931535** (December 2026). The launcher checks both the native binary and IL2CPP metadata before installation or launch. The plugin also checks them before creating its Unity component. After another game update, rebuild with freshly generated interop for that build.
+
 ### Install
 
-1. Download `KotamonDevCheat.exe` from the [latest release](https://github.com/NikAnErr/kotamon-dev-cheat/releases/latest).
+1. Download `KotamonDevCheat.exe` from the [latest release](https://github.com/NikAnErr/kotamon-dev-cheese/releases/latest).
 2. Close KOTAMON completely.
 3. Run the launcher and select the folder containing the game's executable.
 4. Click **УСТАНОВИТЬ / ОБНОВИТЬ**, then **ЗАПУСТИТЬ ИГРУ**.
@@ -59,7 +61,7 @@ Every key can be rebound from the in-game menu.
 
 The plugin is loaded internally by BepInEx and uses generated IL2CPP interop assemblies to call the game's normal controllers. No process injector is used.
 
-Recent KOTAMON builds expose card fragments as world pickups. Auto Cleanup uses the native `JunkZoneController._partPickups` registry and explicit item markers to protect and collect recognised fragments through the normal `PlayerPickupController.Pick(..., true)` route. Its destructive pass is restricted to confirmed `EJunkType.Common` objects using the engine's `ui_empty` data, so unidentified objects are retained for manual collection.
+Recent KOTAMON builds expose card fragments as world pickups. Auto Cleanup uses the native `JunkZoneController._partPickups` registry and explicit item markers to collect recognised fragments through `PlayerPickupController.Pick(..., true)`. Its deletion pass is restricted to `EJunkType.Common` objects using `ui_empty` data. This does not reliably distinguish every fragment: fragment pickup and preservation are a known limitation, not a verified fix in 0.3.12.
 
 The Unity 6 build also required two compatibility adjustments:
 
@@ -104,6 +106,7 @@ The launcher is written to `release/KotamonDevCheat.exe`. Build outputs are inte
 | Path | Purpose |
 |---|---|
 | `KotamonDevCheat.cs` | BepInEx IL2CPP plugin |
+| `GameBuild.cs` | Supported native binary, metadata and interop fingerprints |
 | `Launcher/Program.cs` | Windows Forms installer/launcher |
 | `build.ps1` | Plugin build script |
 | `build-exe.ps1` | Self-contained launcher packager |

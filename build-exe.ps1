@@ -14,6 +14,7 @@ if ($LASTEXITCODE -ne 0) {
 $compiler = 'C:\Program Files\Microsoft Visual Studio\2022\Community\MSBuild\Current\Bin\Roslyn\csc.exe'
 $framework = 'C:\Program Files (x86)\Reference Assemblies\Microsoft\Framework\.NETFramework\v4.7.1'
 $source = Join-Path $PSScriptRoot 'Launcher\Program.cs'
+$compatibilitySource = Join-Path $PSScriptRoot 'GameBuild.cs'
 $plugin = Join-Path $PSScriptRoot 'bin\KotamonDevCheat.compiled.dll'
 $releaseDirectory = Join-Path $PSScriptRoot 'release'
 $output = Join-Path $releaseDirectory 'KotamonDevCheat.exe'
@@ -129,10 +130,12 @@ $temporaryBuildDirectory = Join-Path ([IO.Path]::GetTempPath()) ('KotamonLaunche
 New-Item -ItemType Directory -Path $temporaryBuildDirectory -Force | Out-Null
 try {
     $temporarySource = Join-Path $temporaryBuildDirectory 'Program.cs'
+    $temporaryCompatibility = Join-Path $temporaryBuildDirectory 'GameBuild.cs'
     $temporaryPlugin = Join-Path $temporaryBuildDirectory 'KotamonDevCheat.compiled.dll'
     $temporaryPayload = Join-Path $temporaryBuildDirectory 'BepInExPayload.zip'
     $temporaryOutput = Join-Path $temporaryBuildDirectory 'KotamonDevCheat.exe'
     Copy-Item -LiteralPath $source -Destination $temporarySource -Force
+    Copy-Item -LiteralPath $compatibilitySource -Destination $temporaryCompatibility -Force
     Copy-Item -LiteralPath $plugin -Destination $temporaryPlugin -Force
     Copy-Item -LiteralPath $payload -Destination $temporaryPayload -Force
 
@@ -151,6 +154,7 @@ try {
     )
     $arguments += $references | ForEach-Object { "/reference:$_" }
     $arguments += $temporarySource
+    $arguments += $temporaryCompatibility
 
     & $compiler @arguments
     if ($LASTEXITCODE -ne 0) {
